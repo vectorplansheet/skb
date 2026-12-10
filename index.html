@@ -287,6 +287,7 @@ SPEED_CLASSES_UA.splice(SPEED_CLASSES_UA.findIndex(r => r[2] === 'Ланцет')
 // скорость → тип; если ни один диапазон не подошёл — берём тип по названию из панели
 function classifyTarget(type, speed, roll) {
   if (/Бандероль/.test(type || '')) return 'бандероль';   // подпись по названию, а не по скорости
+  if (/Герань-[345]/.test(type || '')) return 'реакт.уд.дрон';   // шаблоны Герань-3/4/5 — тип по названию: их скорости (300–370, 450–470) пересекаются с КАБ/Ан-22/Рысь/БПЛА-перех. в таблице
   const sp = Number(speed) || 0;
   const h = cfg().speedClasses.find(([lo, hi]) => sp >= lo && sp <= hi);   // таблица зависит от выбранной страны
   if (h) return typeof h[2] === 'function' ? h[2](roll) : h[2];
