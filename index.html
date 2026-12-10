@@ -1100,85 +1100,303 @@ function setCountry(id) {
    ===================================================================== */
 (function () {
   const afs = () => cfg().airfields;   // аэродромы выбранной страны
-  const TYPES = { 'F-16AM': { cr: 850, mx: 1150 }, 'МиГ-29': { cr: 850, mx: 1150 }, 'Mirage-2000': { cr: 850, mx: 1200 }, 'Су-27': { cr: 850, mx: 1150 } };
+  const L = (ru, uk) => cfg().lang === 'uk' ? uk : ru;
+  const TYPES = {
+    'МиГ-29': { cr: 850, mx: 1150, only: 'by' },      // МиГ-29 с данными по бортам — только беларусская версия
+    'Су-27': { cr: 850, mx: 1150 },
+    'Су-30': { cr: 850, mx: 1150 },
+    'Mirage-2000': { cr: 850, mx: 1200 },
+    'JAS-39': { cr: 850, mx: 1150 },
+    'F-16': { cr: 850, mx: 1150 }
+  };
+  const typeOk = t => !TYPES[t].only || TYPES[t].only === COUNTRY;
+
+  /* ---------- парк бортов: тип, модификация, б/н, цвет, БрТА / ОАК, статус ---------- */
+  const U61 = '61-я БрТА', U927 = '927-я БрТА', U107 = '107 ОАК';
+  const FLEET = [];
+  const addF = (type, tn, mod, modFull, color, unit, status) => FLEET.push({ fk: type + '|' + tn, type, tn, mod, modFull, color: color || '', unit, status: status || '' });
+  const MIG_NAMES = { 'МУ1': 'МиГ-29МУ1', 'БМ': 'МиГ-29БМ (9-11)', 'УБ': 'МиГ-29УБ (9-51)', '9-13': 'МиГ-29 (9-13)', 'АС': 'МиГ-29АС (9-12)', 'УБС': 'МиГ-29УБС (9-51)', 'М2': 'МиГ-29М2' };
+  // номер | модификация | цвет б/н | бригада | статус (по таблице)
+  `01|МУ1|Белый|61|в эксплуатации с 21.12.2025
+02|БМ|Черный|927|восстановлен 01.06.2025
+04|БМ|Черный|61|в эксплуатации
+05|БМ|Черный|61|восстановлен 26.07.2025
+08|УБ|Черный|61|в эксплуатации
+09|УБ|Черный|927|в эксплуатации
+11|МУ1|Синий|61|в эксплуатации с 21.12.2025
+13|9-13|Черный|61|в эксплуатации
+15|БМ|Черный|927|в эксплуатации
+16|МУ1|Белый|61|в эксплуатации с 21.12.2025
+17|БМ|Черный|927|в эксплуатации
+18|БМ|Черный|927|в эксплуатации
+19|МУ1|Белый|61|в эксплуатации с 21.12.2025
+20|БМ|Черный|927|восстановлен 19.05.2025
+21|БМ|Черный|927|восстановлен 21.05.2025
+22|МУ1|Белый|61|в эксплуатации с 21.12.2025
+25|МУ1|Белый|61|в эксплуатации с 21.12.2025
+26|БМ|Черный|927|восстановлен 07.09.2024
+27|БМ|Черный|927|восстановлен 30.11.2025
+29|БМ|Черный|927|восстановлен 02.04.2025
+30|БМ|Черный|927|восстановлен 28.02.2026
+33|МУ1|Белый|61|в эксплуатации с 21.12.2025
+35|МУ1|Белый|61|в эксплуатации с 21.12.2025
+36|МУ1|Черный|61|в эксплуатации с 21.12.2025
+37|БМ|Черный|61|в эксплуатации с 21.12.2025
+38|БМ|Черный|927|в эксплуатации
+39|БМ|Черный|927|в эксплуатации
+41|9-13|Черный|61|в эксплуатации
+42|БМ|Черный|61|восстановлен 20.02.2026
+43|МУ1|Белый|61|в эксплуатации с 21.12.2025
+45|УБ|Черный|61|в эксплуатации
+46|УБ|Черный|61|в эксплуатации
+47|УБ|Черный|61|в эксплуатации
+48|УБ|Черный|61|в эксплуатации
+49|9-13|Черный|927|в эксплуатации
+51|БМ|Черный|927|в эксплуатации
+54|АС|Черный|61|в эксплуатации с 21.12.2025
+55|АС|Черный|61|в эксплуатации с 21.12.2025
+56|АС|Черный|61|в эксплуатации с 21.12.2025
+57|УБС|Черный|61|в эксплуатации с 21.12.2025
+58|М2|Белый|927|в эксплуатации с 23.03.2026
+59|М2|Белый|927|в эксплуатации с 23.03.2026
+60|М2|Белый|927|в эксплуатации с 23.03.2026
+61|М2|Белый|927|в эксплуатации с 23.03.2026
+62|М2|Белый|927|в эксплуатации с 23.03.2026
+63|М2|Белый|927|в эксплуатации с 28.02.2026
+64|М2|Белый|927|в эксплуатации с 28.02.2026
+65|М2|Белый|927|в эксплуатации с 28.02.2026
+66|М2|Белый|927|в эксплуатации с 28.02.2026
+67|М2|Белый|927|в эксплуатации с 28.02.2026`.split('\n').forEach(r => {
+    const [n, m, c, u, s] = r.split('|');
+    addF('МиГ-29', n, m, MIG_NAMES[m], c, u === '61' ? U61 : U927, s);
+  });
+  [22, 23, 24, 25, 26, 28, 31, 32, 33].forEach(n => addF('Су-27', String(n), '', 'Су-27', 'Белый', U61));
+  [60, 61].forEach(n => addF('Су-27', String(n), 'УБ1М', 'Су-27УБ1М', 'Белый', U61));
+  for (let n = 1; n <= 6; n++) addF('Су-30', '0' + n, 'СМ', 'Су-30СМ', 'Красный', U61);
+  [40, 41, 58, 66, 67, 71, 77].forEach(n => addF('Mirage-2000', String(n), '5F', 'Mirage 2000-5F', 'Синий', U107));
+  for (let n = 1; n <= 16; n++) { const s = n < 10 ? '0' + n : String(n), d = n >= 13; addF('JAS-39', s, d ? 'D' : 'C', d ? 'JAS-39D' : 'JAS-39C', '', U107); }
+  `AM 78-0180
+AM 78-0182
+AM 78-0184
+AM 78-0188
+AM 78-0192
+AM 78-0193
+AM 78-0197
+AM 78-0200
+AM 78-0202
+AM 78-0203
+AM 78-0257
+BM 78-0263
+BM 78-0265
+BM 78-0268
+AM 78-0272
+AM 78-0273
+AM 78-0275
+AM 78-0277
+AM 78-0284
+AM 78-0285
+AM 78-0286
+AM 80-3628
+AM 80-3630
+AM 80-3631
+AM 80-3635
+AM 80-3647
+AM 81-0871
+AM 81-0877
+AM 81-0879
+AM 81-0881
+AM 83-1069
+AM 83-1074
+AM 83-1107
+AM 83-1196
+AM 83-1202
+AM 84-1362
+AM 85-0142
+AM 86-0061
+BM 86-0065
+AM 86-0198
+AM 87-0004
+AM 87-0006
+AM 87-0008
+AM 87-0066
+AM 87-0511
+AM 87-0513
+AM 88-0009
+AM 88-0016
+AM 88-0017`.split('\n').forEach(r => { const [m, n] = r.trim().split(/\s+/); addF('F-16', n, m, 'F-16' + m, '', U107); });
+
+  /* ---------- где стоит каждый борт (сохраняется), откат 30 мин (только в памяти) ---------- */
+  const LS_FLEET = 'skymap_fleet_v1', LS_AIR = 'skymap_air_v1', COOL_MS = 30 * 60 * 1000;
+  let fleetLoc = {}; try { fleetLoc = JSON.parse(localStorage.getItem(LS_FLEET)) || {}; } catch (e) {}
+  const cool = {};                                         // fk → время конца отката; при перезапуске приложения обнуляется
+  const homeAf = () => COUNTRY === 'by' ? 'Аэропорт Минск' : Object.keys(afs())[0];   // все борта изначально — в Минске
+  const locOf = fk => { const n = fleetLoc[fk]; return n && afs()[n] ? n : homeAf(); };
+  const coolLeft = fk => Math.max(0, (cool[fk] || 0) - Date.now());
+  const fmtMs = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const PAL = { id: '#bfe0ff', tx: '#8fc4ff', fill: 'rgba(3, 12, 30, .97)', border: 'rgba(40, 110, 190, .9)', glow: 'rgba(60, 150, 255, .6)', sh: 'rgba(90, 160, 255, .55)' };
   const R = Math.PI / 180, MPD = 111320, CRUISE_ALT = 3000;
   const norm = a => ((a % 360) + 360) % 360, dh = (a, b) => ((b - a + 540) % 360) - 180, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const brg = (a, b) => norm(Math.atan2((b.lng - a.lng) * Math.cos(a.lat * R), b.lat - a.lat) / R);
   const dst = (a, b) => Math.hypot((b.lat - a.lat) * MPD, (b.lng - a.lng) * MPD * Math.cos(a.lat * R));
   const off = (p, h, m) => ({ lat: p.lat + Math.cos(h * R) * m / MPD, lng: p.lng + Math.sin(h * R) * m / (MPD * Math.cos(p.lat * R)) });
-  const STATUS = { idle: 'на земле', takeoff: 'взлёт', approach: 'перехват', shoot: 'атака', brk: 'отход', box: 'патруль', rtb: 'возврат' };
+  const STATUS = { idle: 'на земле', takeoff: 'взлёт', approach: 'перехват', shoot: 'атака', brk: 'отход', box: 'патруль', rtb: 'возврат', ferry: 'перегонка' };
 
-  const air = []; let sel = null, targeting = false, num = 1000, fImg = 0; const oldImgs = []; let airDirty = true;
+  const air = []; let sel = null, targeting = false, plan = null, menuView = null, num = 1000, fImg = 0, saveTick = 0; const oldImgs = []; let airDirty = true;
 
   /* ---------- интерфейс ---------- */
   const css = document.createElement('style');
   css.textContent = `
     #fbtn { position: fixed; left: 10px; bottom: 28px; z-index: 6; width: 34px; height: 34px; border-radius: 8px; cursor: pointer;
       background: rgba(5, 18, 40, .94); color: #bfe0ff; border: 1px solid rgba(70, 150, 255, .6); font-size: 17px; line-height: 1; }
-    #fmenu, #fcard { position: fixed; left: 10px; bottom: 72px; z-index: 6; min-width: 200px; padding: 8px; display: none;
+    #fmenu, #fcard { position: fixed; left: 10px; bottom: 72px; z-index: 6; min-width: 200px; max-height: 62vh; overflow-y: auto; padding: 8px; display: none;
       background: rgba(5, 18, 40, .95); color: #bfe0ff; border: 1px solid rgba(70, 150, 255, .55); border-radius: 10px;
       box-shadow: 0 0 22px rgba(60, 150, 255, .3); font-size: 13px; line-height: 1.45; }
     #fmenu b, #fcard b { color: #e6f3ff; font-size: 15px; }
     .fb { display: block; width: 100%; margin-top: 6px; padding: 7px 10px; border: 0; border-radius: 6px; cursor: pointer; text-align: left;
       background: #1c4f96; color: #fff; font: 700 12px 'Manrope', Arial, sans-serif; }
-    .fb.on { background: #2f86ff; }`;
+    .fb.on { background: #2f86ff; }
+    .fb:disabled { opacity: .45; cursor: default; }
+    .fb small { display: block; font-weight: 500; opacity: .8; font-size: 11px; }`;
   document.head.appendChild(css);
   const btn = document.createElement('button'); btn.id = 'fbtn'; btn.textContent = '✈'; document.body.appendChild(btn);
   const menu = document.createElement('div'); menu.id = 'fmenu'; document.body.appendChild(menu);
   const fcard = document.createElement('div'); fcard.id = 'fcard'; document.body.appendChild(fcard);
 
+  const inAir = fk => air.some(x => x.fk === fk);
+  const pool = (af, type) => FLEET.filter(f => f.type === type && locOf(f.fk) === af && !inAir(f.fk));
   function showAirfields() {
+    menuView = null;
     menu.innerHTML = '<b>' + T('airfield') + '</b>' + Object.keys(afs()).map(n => `<button class="fb" data-af="${n}">${n}</button>`).join('');
     menu.querySelectorAll('[data-af]').forEach(b => b.onclick = () => showTypes(b.dataset.af));
   }
   function showTypes(af) {
-    menu.innerHTML = `<b>${af}</b>` + Object.keys(TYPES).map(t => `<button class="fb" data-t="${t}">${t}</button>`).join('') + '<button class="fb" id="fback">' + T('back') + '</button>';
-    menu.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { spawn(af, b.dataset.t); menu.style.display = 'none'; });
+    menuView = null;
+    const ts = Object.keys(TYPES).filter(typeOk);
+    menu.innerHTML = `<b>${af}</b>` + ts.map(t => { const n = pool(af, t).length;
+      return `<button class="fb" data-t="${t}" ${n ? '' : 'disabled'}>${t}<small>${L('бортов на аэродроме', 'бортів на аеродромі')}: ${n}</small></button>`; }).join('')
+      + '<button class="fb" id="fback">' + T('back') + '</button>';
+    menu.querySelectorAll('[data-t]').forEach(b => b.onclick = () => showTails(af, b.dataset.t));
     document.getElementById('fback').onclick = showAirfields;
   }
+  function showTails(af, type) {
+    const keep = menu.scrollTop;
+    menuView = { af, type };
+    const list = pool(af, type);
+    menu.innerHTML = `<b>${af} · ${type}</b><div style="opacity:.8;font-size:11px">${L('Выбери бортовой номер', 'Обери бортовий номер')}</div>`
+      + (list.length ? list.map(f => { const cl = coolLeft(f.fk);
+        return `<button class="fb" data-fk="${f.fk}" ${cl ? 'disabled' : ''}>${f.mod ? f.mod + ' ' : ''}${f.tn}${f.color ? ' · ' + f.color : ''}`
+          + `<small>${f.unit}${f.status ? ' · ' + f.status : ''}${cl ? ' · ⏳ ' + fmtMs(cl) : ''}</small></button>`; }).join('')
+        : `<div style="margin-top:6px">${L('Нет свободных бортов', 'Немає вільних бортів')}</div>`)
+      + '<button class="fb" id="fback">' + T('back') + '</button>';
+    menu.querySelectorAll('[data-fk]').forEach(b => b.onclick = () => { spawn(af, FLEET.find(f => f.fk === b.dataset.fk)); menu.style.display = 'none'; menuView = null; });
+    document.getElementById('fback').onclick = () => showTypes(af);
+    menu.scrollTop = keep;
+  }
+  function tickMenu() {                                    // обновляем таймеры отката в открытом списке бортов
+    if (menuView && menu.style.display === 'block' && !plan) showTails(menuView.af, menuView.type);
+  }
   btn.onclick = () => {
-    if (menu.style.display === 'block') { menu.style.display = 'none'; return; }
-    showAirfields(); menu.style.display = 'block'; fcard.style.display = 'none'; sel = null; targeting = false;
+    if (menu.style.display === 'block') { menu.style.display = 'none'; plan = null; menuView = null; return; }
+    showAirfields(); menu.style.display = 'block'; fcard.style.display = 'none'; sel = null; targeting = false; plan = null;
   };
+
+  /* ---------- перегонка: точки маршрута кликами по карте, затем аэродром назначения ---------- */
+  function showPlan() {
+    const a = plan.a;
+    menu.innerHTML = `<b>${L('Маршрут перегонки', 'Маршрут перегону')}</b><div style="font-size:12px;margin-top:4px">${L('Кликай по карте — точки маршрута', 'Клікай по карті — точки маршруту')}: ${plan.pts.length}.<br>${L('Затем выбери аэродром посадки:', 'Потім обери аеродром посадки:')}</div>`
+      + Object.keys(afs()).filter(n => !(a.mode === 'idle' && n === a.af)).map(n => `<button class="fb" data-dest="${n}">${n}</button>`).join('')
+      + `<button class="fb" id="fpUndo">${L('Убрать последнюю точку', 'Прибрати останню точку')}</button><button class="fb" id="fpCancel">${L('Отмена', 'Скасувати')}</button>`;
+    menu.querySelectorAll('[data-dest]').forEach(b => b.onclick = () => { ferry(a, b.dataset.dest, plan.pts); plan = null; menu.style.display = 'none'; selectAir(a); });
+    document.getElementById('fpUndo').onclick = () => { plan.pts.pop(); showPlan(); };
+    document.getElementById('fpCancel').onclick = () => { plan = null; menu.style.display = 'none'; selectAir(a); };
+  }
+  function startPlan(a) { plan = { a, pts: [] }; targeting = false; fcard.style.display = 'none'; showPlan(); menu.style.display = 'block'; }
+  function ferry(a, dest, pts) {
+    a.dest = dest; a.destBase = { lat: afs()[dest][0], lng: afs()[dest][1] }; a.route = pts.map(p => ({ lat: p.lat, lng: p.lng }));
+    if (a.mode === 'idle') { a.h = brg(a.p, a.route[0] || a.destBase); a.v = 1; }
+    a.mode = 'ferry'; a.key = null; a.t = 0; a.ph = '';
+  }
 
   function selectAir(a) {
     sel = a; targeting = false; menu.style.display = 'none';
     if (!a) { fcard.style.display = 'none'; return; }
-    fcard.innerHTML = `<b>${a.num} ${a.type}</b><br><span id="fcInfo"></span>` +
-      '<button class="fb" id="fbTgt">' + T('selTarget') + '</button><button class="fb" id="fbRtb">' + T('rtb') + '</button><button class="fb" id="fbDel">' + T('del') + '</button>';
+    const f = a.fl;
+    const info = [f.unit, f.color ? L('Борт: ', 'Борт: ') + f.color : '', f.status, L('Аэродром: ', 'Аеродром: ') + a.af].filter(Boolean).join('<br>');
+    fcard.innerHTML = `<b>${f.modFull} ${f.tn}</b><br><span style="font-size:12px;opacity:.9">${info}</span><br><span id="fcInfo"></span>` +
+      '<button class="fb" id="fbTgt">' + T('selTarget') + '</button><button class="fb" id="fbFerry">' + L('Перегнать на аэродром', 'Перегнати на аеродром') + '</button><button class="fb" id="fbRtb">' + T('rtb') + '</button><button class="fb" id="fbDel">' + T('del') + '</button>';
     fcard.style.display = 'block';
     document.getElementById('fbTgt').onclick = () => { targeting = !targeting; document.getElementById('fbTgt').classList.toggle('on', targeting); updCard(); };
+    document.getElementById('fbFerry').onclick = () => startPlan(a);
     document.getElementById('fbRtb').onclick = () => { targeting = false; command(a, 'rtb'); updCard(); };
     document.getElementById('fbDel').onclick = () => removeAir(a);
     updCard();
   }
-  function removeAir(a) {
+  function removeAir(a, landed) {
     const i = air.indexOf(a); if (i < 0) return;
     air.splice(i, 1); airDirty = true; if (a.lbl) oldImgs.push(a.lbl);
+    if (!landed) {                                         // удалён вручную: борт остаётся там, откуда вылетел; после боевой задачи — откат
+      fleetLoc[a.fk] = a.af; if (a.combat) cool[a.fk] = Date.now() + COOL_MS;
+    }
     if (sel === a) selectAir(null);
+    saveFleet();
+  }
+  function landAir(a) {                                    // посадка: борт стоит на аэродроме назначения, откат 30 минут
+    fleetLoc[a.fk] = a.dest || a.af; cool[a.fk] = Date.now() + COOL_MS;
+    removeAir(a, true);
   }
   function updCard() {
     const el = document.getElementById('fcInfo'); if (!el || !sel) return;
     el.textContent = targeting ? T('clickTarget') : (sel.d ? `${Math.round(sel.d.v * 3.6)} ${T('kmh')} · ${Math.round(sel.d.alt)} м` : '');
   }
 
+  /* ---------- сохранение: где стоят борта и что на карте (откат не сохраняется) ---------- */
+  function saveFleet() {
+    try {
+      localStorage.setItem(LS_FLEET, JSON.stringify(fleetLoc));
+      localStorage.setItem(LS_AIR, JSON.stringify(air.map(a => ({ fk: a.fk, af: a.af, lat: a.p.lat, lng: a.p.lng, h: a.h, v: a.v, alt: a.alt, mode: a.mode,
+        dest: a.dest || null, route: a.route || null, country: COUNTRY }))));
+    } catch (e) {}
+  }
+  function restoreAir() {
+    let s = []; try { s = JSON.parse(localStorage.getItem(LS_AIR)) || []; } catch (e) {}
+    s.forEach(r => {
+      const f = FLEET.find(x => x.fk === r.fk); if (!f || !typeOk(f.type) || r.country !== COUNTRY || !afs()[r.af] || inAir(f.fk)) return;
+      const a = mkAir(f, r.af, { lat: r.lat, lng: r.lng });
+      a.h = r.h; a.v = r.v; a.alt = r.alt;
+      if (r.mode === 'idle') return;
+      if (r.mode === 'rtb') a.mode = 'rtb';
+      else if (r.mode === 'ferry' && r.dest && afs()[r.dest]) { ferry(a, r.dest, r.route || []); a.v = r.v; }
+      else { a.mode = 'box'; a.c = a.p; a.ax = a.h; a.wi = 0; }      // вышли из приложения в бою — продолжает патруль с того же места
+    });
+    airDirty = true;
+  }
+  window.addEventListener('pagehide', saveFleet); window.addEventListener('beforeunload', saveFleet);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveFleet(); });
+
   /* ---------- создание и команды ---------- */
-  function spawn(af, type) {
-    const n = air.filter(a => a.af === af).length;
-    const base = { lat: afs()[af][0], lng: afs()[af][1] }, p = off(base, 90, n * 160);
-    air.push({ num: ++num, type, af, base, p, h: 0, v: 0, alt: 0, mode: 'idle', ph: '', t: 0, key: null, side: 1, lblKey: '', lbl: '', tt: 0,
-      spec: TYPES[type], trail: [[p.lng, p.lat], [p.lng, p.lat]],
+  function mkAir(f, af, p) {
+    const base = { lat: afs()[af][0], lng: afs()[af][1] };
+    const o = { num: ++num, fl: f, fk: f.fk, tn: f.tn, type: f.type, af, base, p, h: 0, v: 0, alt: 0, mode: 'idle', ph: '', t: 0, key: null, side: 1, lblKey: '', lbl: '', tt: 0,
+      spec: TYPES[f.type], trail: [[p.lng, p.lat], [p.lng, p.lat]],
       f: { type: 'Feature', properties: { heading: 0, lbl: '', i: num }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } },
-      tf: null });
-    const a = air[air.length - 1]; airDirty = true;
-    a.tf = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: a.trail } };
+      tf: null };
+    air.push(o); airDirty = true;
+    o.tf = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: o.trail } };
+    return o;
+  }
+  function spawn(af, f) {
+    if (!f || inAir(f.fk) || coolLeft(f.fk)) return;
+    const n = air.filter(a => a.af === af && a.mode === 'idle').length;
+    const base = { lat: afs()[af][0], lng: afs()[af][1] };
+    mkAir(f, af, off(base, 90, n * 160));
+    fleetLoc[f.fk] = af; saveFleet();
   }
   function command(a, mode, key) {
     if (a.mode === 'idle' && mode !== 'rtb') {            // взлёт: курс на цель, потом разгон
       const t = key && states.get(key); if (t) a.h = brg(a.p, t.pos);
     }
     if (mode === 'rtb' && a.mode === 'idle') return;
+    a.dest = null; a.route = null;
     a.mode = mode; a.key = key || null; a.t = 0; a.side = Math.random() < .5 ? -1 : 1;
     if (mode === 'approach') { a.ph = 'approach'; a.hold = 60 + Math.random() * 120; }   // держится за целью 1–3 минуты
   }
@@ -1219,7 +1437,7 @@ function setCountry(id) {
         fly(a, clamp(tv + (d - 1500) * .05, vMin, mx), tAlt, dt);
         if (d > 6000) { a.ph = 'approach'; a.mode = 'approach'; }
         else if (a.t > a.hold) {                                                       // цель уничтожена
-          deleteTarget(a.key); a.mode = 'brk'; a.t = 0; a.bh = norm(th + 80 * a.side);
+          deleteTarget(a.key); a.combat = true; a.mode = 'brk'; a.t = 0; a.bh = norm(th + 80 * a.side);
         }
       }
     } else if (a.mode === 'brk') {                                                // уход в сторону
@@ -1229,6 +1447,12 @@ function setCountry(id) {
       const pts = boxPoints(a), w = pts[a.wi % 4];
       steer(a, brg(a.p, w), dt); fly(a, 650 / 3.6, CRUISE_ALT, dt);
       if (dst(a.p, w) < 1500) a.wi++;
+    } else if (a.mode === 'ferry') {
+      const last = !a.route.length, tgt = last ? a.destBase : a.route[0], d = dst(a.p, tgt);
+      steer(a, brg(a.p, tgt), dt);
+      if (last) fly(a, d < 4000 ? clamp(d / 15, 70, 230) : cr, d < 12000 ? clamp(d / 4, 0, CRUISE_ALT) : CRUISE_ALT, dt);
+      else fly(a, cr, CRUISE_ALT, dt);
+      if (last) { if (d < 250) a.gone = true; } else if (d < 2000) a.route.shift();
     } else if (a.mode === 'rtb') {
       const d = dst(a.p, a.base);
       steer(a, brg(a.p, a.base), dt);
@@ -1255,12 +1479,26 @@ function setCountry(id) {
     // порядок слоёв: формуляры (красные, синие) → кольца → стрелки (красные, синие): маркер всегда поверх формуляра
     map.moveLayer('labels', 'fast-ring'); map.moveLayer('fr-labels', 'fast-ring'); map.moveLayer('fr-fast-ring', 'arrows');
     map.moveLayer('fr-trail', 'trail-line');   // маршрут синих — под формулярами и стрелками, не перекрывает их
+    map.addSource('fr-route', { type: 'geojson', data: EMPTY() });                       // маршрут перегонки
+    map.addLayer({ id: 'fr-route-line', type: 'line', source: 'fr-route', filter: ['==', ['geometry-type'], 'LineString'],
+      layout: { 'line-join': 'round' }, paint: { 'line-color': '#9fd0ff', 'line-width': 1.6, 'line-dasharray': [2, 2] } }, 'fr-trail');
+    map.addLayer({ id: 'fr-route-pts', type: 'circle', source: 'fr-route', filter: ['==', ['geometry-type'], 'Point'],
+      paint: { 'circle-radius': 4, 'circle-color': '#6fb4ff', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } }, 'fr-trail');
+    const updRoutes = () => {
+      const fe = [], ll = p => [p.lng, p.lat];
+      const add = pts => { fe.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts.map(ll) } });
+        pts.slice(1).forEach(p => fe.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: ll(p) } })); };
+      if (plan && plan.pts.length) add([plan.a.p, ...plan.pts]);
+      const s = map.getSource('fr-route'); if (s) s.setData({ type: 'FeatureCollection', features: fe });
+    };
+    restoreAir();
     let last = performance.now();
     setInterval(() => {
       const now = performance.now(), dt = Math.min(1800, (now - last) / 1000); last = now;
       const n = Math.max(1, Math.ceil(dt / 0.5));            // симуляция идёт и во вкладке в фоне (с догоном времени)
       air.forEach(a => { for (let i = 0; i < n; i++) step(a, dt / n); });
-      for (let i = air.length - 1; i >= 0; i--) if (air[i].gone) removeAir(air[i]);
+      for (let i = air.length - 1; i >= 0; i--) if (air[i].gone) landAir(air[i]);
+      if (++saveTick % 25 === 0) saveFleet();
       if (document.hidden) return;
       air.forEach(a => {
         const t = Date.now();
@@ -1274,7 +1512,7 @@ function setCountry(id) {
         const k = Math.round(D.alt / 10) + '|' + Math.round(D.v * 3.6 / 10) + '|' + cfg().lang;
         if (k !== a.lblKey) {
           a.lblKey = k;
-          const img = makeLabelImage([`${a.num} ${a.type}`, `${Math.round(D.v * 3.6 / 10) * 10}${T('kmh')} ${Math.round(D.alt / 10) * 10}м`], PAL);
+          const img = makeLabelImage([`${a.tn} ${a.type}`, `${Math.round(D.v * 3.6 / 10) * 10}${T('kmh')} ${Math.round(D.alt / 10) * 10}м`], PAL);
           const name = 'flbl-' + (++fImg); map.addImage(name, img.data, { pixelRatio: img.dpr });
           if (a.lbl) oldImgs.push(a.lbl); a.lbl = name; a.f.properties.lbl = name; airDirty = true;
         }
@@ -1286,12 +1524,14 @@ function setCountry(id) {
         if (ts) ts.setData({ type: 'FeatureCollection', features: air.map(a => a.tf) });
       }
       flushImages(oldImgs);
-      updCard();
+      updCard(); updRoutes();
+      if (saveTick % 5 === 0) tickMenu();
     }, 200);
   }
   if (map.loaded()) setup(); else map.on('load', () => { try { document.fonts.load('800 12px Manrope').then(setup, setup); } catch (e) { setup(); } });
 
   map.on('click', e => {                                   // после общего обработчика красных целей
+    if (plan) { plan.pts.push({ lat: e.lngLat.lat, lng: e.lngLat.lng }); showPlan(); return; }   // точка маршрута перегонки
     const fr = map.queryRenderedFeatures(e.point, { layers: ['fr-arrows', 'fr-labels'] });
     if (fr.length) { select(null); selectAir(air.find(a => a.num === fr[0].properties.i)); return; }
     if (targeting && sel) {
@@ -1301,7 +1541,7 @@ function setCountry(id) {
         select(null); targeting = false; document.getElementById('fbTgt').classList.remove('on'); updCard(); return;
       }
     }
-    targeting = false; sel = null; fcard.style.display = 'none'; menu.style.display = 'none';
+    targeting = false; sel = null; fcard.style.display = 'none'; menu.style.display = 'none'; menuView = null;
   });
 })();
 
